@@ -364,6 +364,60 @@ app.post('/api/unlock-card', async (req, res) => {
   }
 });
 
+// 6B. API: CREATOR FREE ACCESS UNLOCK (VIA SECRET PASS)
+app.post('/api/free-unlock', async (req, res) => {
+  try {
+    const { cardId, pass, buyerEmail } = req.body;
+    const expectedPass = (process.env.FREE_CREATOR_PASS || 'ROYALFREE29').trim();
+
+    if (!pass || String(pass).trim() !== expectedPass) {
+      return res.status(403).json({ error: 'Invalid free access pass.' });
+    }
+
+    const fifteenDaysLater = new Date(Date.now() + 15 * 24 * 60 * 60 * 1000);
+    const updateData = {
+      isPaid: true,
+      paymentId: `FREE_PASS_${Date.now()}`,
+      expireAt: fifteenDaysLater
+    };
+    if (buyerEmail && String(buyerEmail).trim()) {
+      updateData.buyerEmail = String(buyerEmail).trim();
+    }
+
+    const card = await Card.findOneAndUpdate(
+      { id: cardId },
+      updateData,
+      { new: true }
+    );
+
+    if (!card) return res.status(404).json({ error: 'Card nahi mila.' });
+
+    const baseUrl = `${req.headers['x-forwarded-proto'] || req.protocol}://${req.get('host')}`;
+    const fullCardLink = `${baseUrl}/card/${card.id}`;
+
+    let emailSent = false;
+    if (card.buyerEmail) {
+      try {
+        const mailInfo = await sendInvoiceEmail({
+          toEmail: card.buyerEmail,
+          card,
+          paymentId: card.paymentId,
+          orderId: 'FREE-CREATOR-PASS',
+          cardLink: fullCardLink
+        });
+        emailSent = Boolean(mailInfo && mailInfo.sent);
+      } catch (mailErr) {
+        console.error('Free pass mail warning:', mailErr.message);
+      }
+    }
+
+    res.json({ success: true, emailSent, cardUrl: `/card/${card.id}` });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Free unlock mein error aaya.' });
+  }
+});
+
 // 7. API: CARD FETCH KAREIN
 app.get('/api/card/:id', async (req, res) => {
   try {
@@ -429,6 +483,8 @@ app.get('/card/:id', async (req, res) => {
     res.sendFile(path.join(publicDir, 'video-card.html'));
   }
 });
+
+// TEMPORARY MAIL TEST ROUTE (BEFORE app.listen)
 app.get('/api/test-mail', async (req, res) => {
   try {
     const to = req.query.to || 'officialvijaygaming@gmail.com';
@@ -451,6 +507,7 @@ app.get('/api/test-mail', async (req, res) => {
     res.status(500).json({ ok: false, error: err.message });
   }
 });
+
 // 10. PORT BINDING
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`🚀 Server running on port ${PORT}`);
