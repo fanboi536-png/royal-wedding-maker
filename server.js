@@ -455,26 +455,3 @@ app.get('/api/test-mail', async (req, res) => {
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`🚀 Server running on port ${PORT}`);
 });
-app.get('/api/test-mail', async (req, res) => {
-  try {
-    const to = req.query.to || process.env.BREVO_SENDER_EMAIL;
-    const fakeCard = {
-      id: 'test-demo-card',
-      groomName: 'Aarav',
-      brideName: 'Ananya',
-      design: 'shahi-cinema',
-      expireAt: new Date(Date.now() + 15 * 86400000)
-    };
-    const baseUrl = `${req.headers['x-forwarded-proto'] || req.protocol}://${req.get('host')}`;
-    const result = await sendInvoiceEmail({
-      toEmail: to,
-      card: fakeCard,
-      paymentId: 'pay_test_12345',
-      orderId: 'order_test_12345',
-      cardLink: `${baseUrl}/card/test-demo-card`
-    });
-    res.json({ ok: true, sentTo: to, result });
-  } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
-  }
-});
