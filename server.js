@@ -6,7 +6,6 @@ const crypto = require('crypto');
 const mongoose = require('mongoose');
 const cloudinary = require('cloudinary').v2;
 const Razorpay = require('razorpay');
-const nodemailer = require('nodemailer');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -115,7 +114,7 @@ function getTemplatesList() {
   ];
 }
 
-// HELPER: MINI INVOICE + CARD LINK EMAIL (BREVO SMTP + BREVO HTTP API)
+// HELPER: MINI INVOICE + CARD LINK EMAIL VIA BREVO API
 async function sendInvoiceEmail({ toEmail, card, paymentId, orderId, cardLink }) {
   const recipient = String(toEmail || '').trim();
   const senderEmail = (
@@ -124,16 +123,15 @@ async function sendInvoiceEmail({ toEmail, card, paymentId, orderId, cardLink })
     process.env.EMAIL_USER ||
     ''
   ).trim();
-  const authKey = (
+  const apiKey = (
     process.env.BREVO_API_KEY ||
     process.env.EMAIL_PASS ||
     ''
   ).trim();
   const senderName = (process.env.BREVO_SENDER_NAME || 'Royal Wedding Invitations').trim();
 
-  if (!recipient || !senderEmail || !authKey) {
-    console.warn('⚠️ Email skipped: missing recipient, sender email, or Brevo key.');
-    return { sent: false };
+  if (!recipient || !senderEmail || !apiKey) {
+    throw new Error('Missing toEmail, BREVO_SENDER_EMAIL, or BREVO_API_KEY');
   }
 
   const templates = getTemplatesList();
@@ -154,12 +152,12 @@ async function sendInvoiceEmail({ toEmail, card, paymentId, orderId, cardLink })
         <p style="margin:6px 0 0;font-size:13px;color:#f7eedc;">${card.groomName} ❤️ ${card.brideName}</p>
       </div>
       <div style="padding:20px;">
-        <p style="font-size:14px;line-height:1.5;margin-top:0;">Namaste! Aapka digital wedding card watermark-free unlock ho gaya hai. Neeche diye button se card kholein aur WhatsApp par share karein:</p>
+        <p style="font-size:14px;line-height:1.5;margin-top:0;">Namaste! Aapka digital wedding card watermark-free unlock ho gaya hai. Neeche diye button se card kholein:</p>
         <div style="text-align:center;margin:22px 0;">
           <a href="${cardLink}" style="background:#800000;color:#f9e79f;text-decoration:none;padding:12px 24px;border-radius:8px;font-weight:bold;font-size:14px;display:inline-block;">Open Your Wedding Card 💌</a>
         </div>
         <p style="font-size:12px;word-break:break-all;background:#f5ebd6;padding:10px;border-radius:6px;">
-          <strong>Direct Share Link:</strong><br/>
+          <strong>Card Link:</strong><br/>
           <a href="${cardLink}" style="color:#800000;">${cardLink}</a>
         </p>
         <hr style="border:none;border-top:1px dashed #d4af37;margin:18px 0;" />
@@ -176,42 +174,17 @@ async function sendInvoiceEmail({ toEmail, card, paymentId, orderId, cardLink })
     </div>
   `;
 
-  const subject = `🎉 Your Wedding Card Link & Invoice (${card.groomName} & ${card.brideName})`;
-
-  // 1. If key starts with xsmtpsib-, send via Brevo SMTP relay
-  if (authKey.startsWith('xsmtpsib-')) {
-    const transporter = nodemailer.createTransport({
-      host: 'smtp-relay.brevo.com',
-      port: 587,
-      secure: false,
-      auth: {
-        user: senderEmail,
-        pass: authKey
-      }
-    });
-
-    await transporter.sendMail({
-      from: `"${senderName}" <${senderEmail}>`,
-      to: recipient,
-      subject,
-      html: htmlContent
-    });
-    console.log('✅ Invoice email sent via Brevo SMTP to:', recipient);
-    return { sent: true };
-  }
-
-  // 2. Otherwise send via Brevo Transactional HTTP API (xkeysib-...)
   const response = await fetch('https://api.brevo.com/v3/smtp/email', {
     method: 'POST',
     headers: {
       'accept': 'application/json',
-      'api-key': authKey,
+      'api-key': apiKey,
       'content-type': 'application/json'
     },
     body: JSON.stringify({
       sender: { name: senderName, email: senderEmail },
       to: [{ email: recipient }],
-      subject,
+      subject: `🎉 Your Wedding Card Link & Invoice (${card.groomName} & ${card.brideName})`,
       htmlContent
     })
   });
@@ -369,6 +342,7 @@ app.post('/api/unlock-card', async (req, res) => {
     const fullCardLink = `${baseUrl}/card/${card.id}`;
 
     let emailSent = false;
+    let mailError = '';
     try {
       const mailInfo = await sendInvoiceEmail({
         toEmail: buyerEmail,
@@ -379,10 +353,11 @@ app.post('/api/unlock-card', async (req, res) => {
       });
       emailSent = Boolean(mailInfo && mailInfo.sent);
     } catch (mailErr) {
-      console.error('Mail send error:', mailErr);
+      mailError = mailErr.message || String(mailErr);
+      console.error('❌ Mail send error:', mailError);
     }
 
-    res.json({ success: true, buyerEmail, emailSent, cardUrl: `/card/${card.id}` });
+    res.json({ success: true, buyerEmail, emailSent, mailError, cardUrl: `/card/${card.id}` });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Card unlock karne mein error aaya.' });
