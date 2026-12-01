@@ -198,7 +198,7 @@ async function sendInvoiceEmail({ toEmail, card, paymentId, orderId, cardLink })
   return { sent: true };
 }
 
-// 4. API: FREE PREVIEW CARD BANAYEIN
+// 4. API: FREE PREVIEW CARD BANAYEIN (SUPPORTS OPTIONAL FREE PASS FOR FULL END-TO-END TEST)
 app.post(
   '/api/create-preview',
   upload.fields([
@@ -216,6 +216,8 @@ app.post(
         venueName,
         venueAddress,
         whatsappNumber,
+        buyerEmail,
+        freePass,
         eventsJson,
         theme,
         design
@@ -239,9 +241,14 @@ app.post(
       }
       const normalizedEvents = normalizeEvents(rawEvents);
 
+      const expectedPass = (process.env.FREE_CREATOR_PASS || 'ROYALFREE29').trim();
+      const isFreePassValid = Boolean(freePass && String(freePass).trim() === expectedPass);
+
       const clean = (str) => str.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 15) || 'royal';
       const cardId = `${clean(groomName)}-weds-${clean(brideName)}-${crypto.randomBytes(3).toString('hex')}`;
       const oneHourLater = new Date(Date.now() + 60 * 60 * 1000);
+      const fifteenDaysLater = new Date(Date.now() + 15 * 24 * 60 * 60 * 1000);
+      const cleanEmail = String(buyerEmail || '').trim();
 
       const newCard = await Card.create({
         id: cardId,
@@ -253,13 +260,15 @@ app.post(
         venueName: venueName?.trim() || 'Royal Palace',
         venueAddress: venueAddress?.trim() || '',
         whatsappNumber: (whatsappNumber || '').replace(/\D/g, ''),
+        buyerEmail: isFreePassValid ? cleanEmail : '',
         groomPhoto: groomPhotoUrl,
         bridePhoto: bridePhotoUrl,
         events: normalizedEvents,
         theme: theme || 'royal-maroon',
         design: design || 'shahi-cinema',
-        isPaid: false,
-        expireAt: oneHourLater,
+        isPaid: isFreePassValid,
+        paymentId: isFreePassValid ? `FREE_PASS_${Date.now()}` : '',
+        expireAt: isFreePassValid ? fifteenDaysLater : oneHourLater,
         blessings: [
           {
             name: 'Family & Well-Wishers',
@@ -269,7 +278,41 @@ app.post(
         ]
       });
 
-      res.json({ success: true, cardId: newCard.id, cardUrl: `/card/${newCard.id}` });
+      let emailSent = false;
+      let mailError = '';
+      if (isFreePassValid) {
+        const targetMail = cleanEmail || (process.env.BREVO_SENDER_EMAIL || '').trim();
+        if (targetMail) {
+          const baseUrl = `${req.headers['x-forwarded-proto'] || req.protocol}://${req.get('host')}`;
+          const fullCardLink = `${baseUrl}/card/${newCard.id}`;
+          try {
+            const mailInfo = await sendInvoiceEmail({
+              toEmail: targetMail,
+              card: newCard,
+              paymentId: newCard.paymentId,
+              orderId: 'FREE-CREATOR-PASS',
+              cardLink: fullCardLink
+            });
+            emailSent = Boolean(mailInfo && mailInfo.sent);
+          } catch (mailErr) {
+            mailError = mailErr.message || String(mailErr);
+            console.error('❌ Free pass create mail error:', mailError);
+          }
+        }
+      }
+
+      const cardUrl = isFreePassValid
+        ? `/card/${newCard.id}?justUnlocked=1`
+        : `/card/${newCard.id}`;
+
+      res.json({
+        success: true,
+        cardId: newCard.id,
+        cardUrl,
+        unlockedFree: isFreePassValid,
+        emailSent,
+        mailError
+      });
     } catch (err) {
       console.error(err);
       res.status(500).json({ error: 'Preview card banane mein error aaya.' });
@@ -396,10 +439,12 @@ app.post('/api/free-unlock', async (req, res) => {
     const fullCardLink = `${baseUrl}/card/${card.id}`;
 
     let emailSent = false;
-    if (card.buyerEmail) {
+    let mailError = '';
+    const targetMail = card.buyerEmail || (process.env.BREVO_SENDER_EMAIL || '').trim();
+    if (targetMail) {
       try {
         const mailInfo = await sendInvoiceEmail({
-          toEmail: card.buyerEmail,
+          toEmail: targetMail,
           card,
           paymentId: card.paymentId,
           orderId: 'FREE-CREATOR-PASS',
@@ -407,11 +452,12 @@ app.post('/api/free-unlock', async (req, res) => {
         });
         emailSent = Boolean(mailInfo && mailInfo.sent);
       } catch (mailErr) {
-        console.error('Free pass mail warning:', mailErr.message);
+        mailError = mailErr.message || String(mailErr);
+        console.error('Free pass mail warning:', mailError);
       }
     }
 
-    res.json({ success: true, emailSent, cardUrl: `/card/${card.id}` });
+    res.json({ success: true, emailSent, mailError, cardUrl: `/card/${card.id}` });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Free unlock mein error aaya.' });
