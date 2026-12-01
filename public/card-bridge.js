@@ -40,6 +40,16 @@
     return document.body && document.body.getAttribute('data-native-card') === 'true';
   }
 
+  function hideNativePaidShareBars() {
+    ['paidStateBar', 'paidBar', 'scrollPaidBar', 'scrollNativeBar'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.classList.add('hidden');
+        el.style.display = 'none';
+      }
+    });
+  }
+
   function applyUniversalTheme(themeKey) {
     const key = THEMES[themeKey] ? themeKey : 'royal-maroon';
     const t = THEMES[key];
@@ -171,7 +181,51 @@
     document.head.appendChild(style);
   }
 
-  /* ===== PRE-PAYMENT EMAIL POPUP (Works on ALL 4 Card Templates) ===== */
+  /* ===== ONE-TIME CREATOR SHARE BAR AFTER UNLOCK ===== */
+  function showOneTimeCreatorShareBar(card) {
+    const oneTimeKey = `royal_creator_share_shown_${cardId}`;
+    let shouldShowOnce = false;
+    try {
+      if (window.location.search.includes('justUnlocked=1') && !sessionStorage.getItem(oneTimeKey)) {
+        shouldShowOnce = true;
+        sessionStorage.setItem(oneTimeKey, '1');
+      }
+    } catch (_) {}
+
+    if (!shouldShowOnce) return;
+
+    injectBridgeStyles();
+    if (document.getElementById('rb-action-bar')) return;
+
+    const bar = document.createElement('div');
+    bar.id = 'rb-action-bar';
+    bar.innerHTML = `
+      <button id="rb-wa-btn" class="rb-btn-wa">💬 Share on WhatsApp</button>
+      <button id="rb-copy-btn" class="rb-btn-copy">🔗 Copy Link</button>
+      <button id="rb-close-share-btn" class="rb-btn-sub" title="Dismiss">✕</button>
+    `;
+    document.body.appendChild(bar);
+
+    document.getElementById('rb-wa-btn').addEventListener('click', () => {
+      const cleanUrl = window.location.href.split('?')[0];
+      const msg = `👑 *Shahi Nimantran* 👑\nYou are cordially invited to the wedding of *${card.groomName} & ${card.brideName}*.\nOpen your royal invitation:\n${cleanUrl}`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+    });
+
+    document.getElementById('rb-copy-btn').addEventListener('click', () => {
+      const cleanUrl = window.location.href.split('?')[0];
+      navigator.clipboard.writeText(cleanUrl);
+      const b = document.getElementById('rb-copy-btn');
+      b.textContent = '✅ Copied!';
+      setTimeout(() => (b.textContent = '🔗 Copy Link'), 2000);
+    });
+
+    document.getElementById('rb-close-share-btn').addEventListener('click', () => {
+      bar.remove();
+    });
+  }
+
+  /* ===== PRE-PAYMENT EMAIL POPUP ===== */
   function openPrePaymentEmailModal() {
     injectBridgeStyles();
     let modal = document.getElementById('rb-email-pay-modal');
@@ -186,7 +240,7 @@
             <button type="button" id="rb-mail-close" style="background:none;border:none;color:#f6dc8d;font-size:18px;cursor:pointer;">✕</button>
           </div>
           <p style="font-size:12px;color:rgba(247,238,220,0.85);line-height:1.5;margin:0 0 14px 0;">
-            Apna Email ID dalein — payment ke turant baad <strong>₹29 Invoice</strong> aur <strong>Watermark-Free Card Link</strong> isi email par bheja jayega:
+            Apna Email ID dalein — payment ke turant baad <strong>₹29 Invoice</strong> aur <strong>Card Link</strong> isi email par bheja jayega:
           </p>
           <form id="rb-mail-pay-form">
             <input type="email" id="rb-buyer-email-input" class="rb-email-input" required placeholder="e.g. aapka.naam@gmail.com" />
@@ -262,8 +316,10 @@
               const vData = await vRes.json();
               if (vData.success) {
                 const sentTo = vData.buyerEmail || enteredEmail;
-                alert(`🎉 Card Unlocked!\nInvoice & permanent card link sent to: ${sentTo}`);
-                window.location.reload();
+                try { sessionStorage.removeItem(`royal_creator_share_shown_${cardId}`); } catch (_) {}
+                alert(`🎉 Card Unlocked!\nInvoice & card link sent to: ${sentTo}`);
+                const baseCardUrl = window.location.pathname;
+                window.location.href = `${baseCardUrl}?justUnlocked=1`;
               } else {
                 alert(vData.error || 'Payment verification failed');
               }
@@ -289,7 +345,6 @@
     setTimeout(() => inputEl.focus(), 80);
   }
 
-  // Intercept "Pay ₹29 & Unlock" button click on ALL 4 cards before Razorpay opens
   document.addEventListener('click', function (e) {
     const unlockTrigger = e.target.closest('#unlockRazorpayBtn, #scrollUnlockBtn, #unlockBtn, #rb-pay-btn');
     if (!unlockTrigger) return;
@@ -411,7 +466,13 @@
   }
 
   function renderBars(card) {
-    if (isNativeCard()) return;
+    hideNativePaidShareBars();
+
+    if (isNativeCard()) {
+      if (card.isPaid) showOneTimeCreatorShareBar(card);
+      return;
+    }
+
     injectBridgeStyles();
 
     if (!card.isPaid) {
@@ -440,26 +501,8 @@
         document.body.appendChild(bar);
         document.getElementById('rb-edit-ev-btn').addEventListener('click', () => openEventsEditor(card));
       }
-    } else if (!document.getElementById('actionBar') && !document.getElementById('rb-action-bar')) {
-      const bar = document.createElement('div');
-      bar.id = 'rb-action-bar';
-      bar.innerHTML = `
-        <button id="rb-wa-btn" class="rb-btn-wa">💬 Share on WhatsApp</button>
-        <button id="rb-copy-btn" class="rb-btn-copy">🔗 Copy Link</button>
-      `;
-      document.body.appendChild(bar);
-
-      document.getElementById('rb-wa-btn').addEventListener('click', () => {
-        const msg = `👑 *Shahi Nimantran* 👑\nYou are cordially invited to the wedding of *${card.groomName} & ${card.brideName}*.\nOpen your royal invitation:\n${window.location.href}`;
-        window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
-      });
-
-      document.getElementById('rb-copy-btn').addEventListener('click', () => {
-        navigator.clipboard.writeText(window.location.href);
-        const b = document.getElementById('rb-copy-btn');
-        b.textContent = '✅ Copied!';
-        setTimeout(() => (b.textContent = '🔗 Copy Link'), 2000);
-      });
+    } else {
+      showOneTimeCreatorShareBar(card);
     }
   }
 
