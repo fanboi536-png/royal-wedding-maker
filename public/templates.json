@@ -8,6 +8,13 @@
     "default": true
   },
   {
+    "id": "latter-card",
+    "name": "Latter Card",
+    "tagline": "Editorial Stationery Card",
+    "icon": "💌✨",
+    "file": "lattercard.html"
+  },
+  {
     "id": "royal-palace",
     "name": "Royal Palace",
     "tagline": "Classic Royal Card",
