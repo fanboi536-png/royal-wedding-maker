@@ -107,6 +107,8 @@
       object-fit: cover;
       object-position: center;
       display: block;
+      transform: translateZ(0);
+      backface-visibility: hidden;
     }
 
     .tap-start-overlay {
@@ -359,6 +361,132 @@
       margin-top: 3px;
     }
 
+    /* HANGING SLIDING GALLERY (REALISTIC FACELESS COUPLE FRAMES) */
+    .hanging-gallery-wrap {
+      position: relative;
+      margin-top: 10px;
+      padding-top: 14px;
+    }
+    .hanging-rope {
+      position: absolute;
+      top: 16px;
+      left: -6px;
+      right: -6px;
+      height: 3px;
+      background: linear-gradient(90deg, transparent, var(--gold-mid) 12%, #fff0b8 50%, var(--gold-mid) 88%, transparent);
+      border-radius: 99px;
+      box-shadow: 0 2px 8px rgba(229, 184, 75, 0.35);
+      z-index: 1;
+    }
+    .hanging-track {
+      display: flex;
+      gap: 14px;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      -webkit-overflow-scrolling: touch;
+      padding: 12px 6px 14px;
+      scrollbar-width: none;
+    }
+    .hanging-track::-webkit-scrollbar { display: none; }
+
+    .polaroid-hang {
+      flex: 0 0 205px;
+      scroll-snap-align: center;
+      position: relative;
+      background: linear-gradient(180deg, #2d1805 0%, #1a0d02 100%);
+      border: 1px solid rgba(229, 184, 75, 0.55);
+      border-radius: 10px;
+      padding: 10px 10px 14px;
+      box-shadow: 0 14px 28px rgba(0, 0, 0, 0.55);
+      transform-origin: top center;
+      animation: polaroidSway 4.2s ease-in-out infinite;
+    }
+    .polaroid-hang:nth-child(2) { animation-delay: -1.1s; }
+    .polaroid-hang:nth-child(3) { animation-delay: -2.2s; }
+    .polaroid-hang:nth-child(4) { animation-delay: -3.3s; }
+
+    @keyframes polaroidSway {
+      0%, 100% { transform: rotate(-1.5deg); }
+      50% { transform: rotate(1.5deg); }
+    }
+
+    .polaroid-clip {
+      position: absolute;
+      top: -13px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 14px;
+      height: 22px;
+      border-radius: 4px;
+      background: linear-gradient(180deg, #fff0b8 0%, #b88924 100%);
+      border: 1px solid #5a3a05;
+      box-shadow: 0 3px 6px rgba(0, 0, 0, 0.45);
+      z-index: 3;
+    }
+    .polaroid-clip::after {
+      content: "";
+      position: absolute;
+      top: 5px;
+      left: 4px;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: #2b1702;
+    }
+
+    .polaroid-art {
+      width: 100%;
+      height: 155px;
+      border-radius: 6px;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 42%, #4a2808 0%, #140a02 100%);
+      border: 1px solid rgba(229, 184, 75, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .polaroid-art svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .polaroid-caption {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--gold-bright);
+      margin-top: 10px;
+      letter-spacing: 0.05em;
+    }
+    .polaroid-sub {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-style: italic;
+      font-size: 14px;
+      color: var(--cream-text);
+      opacity: 0.85;
+      margin-top: 2px;
+    }
+
+    .gallery-dots {
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+      margin-top: 4px;
+    }
+    .gallery-dots span {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: rgba(229, 184, 75, 0.28);
+      transition: all 0.25s ease;
+    }
+    .gallery-dots span.active {
+      width: 18px;
+      border-radius: 99px;
+      background: var(--gold-bright);
+    }
+
     /* Slideable Haldi & Mehendi Events */
     .slide-viewport {
       position: relative;
@@ -509,9 +637,9 @@
 
   <canvas id="goldParticlesCanvas"></canvas>
 
-  <!-- 1. TAP-TO-START 9:16 VIDEO STAGE -->
+  <!-- 1. TAP-TO-START 9:16 VIDEO INTRO STAGE -->
   <section id="videoIntroStage">
-    <video id="introVideoEl" playsinline preload="auto"></video>
+    <video id="introVideoEl" playsinline webkit-playsinline preload="metadata"></video>
 
     <div class="tap-start-overlay" id="tapStartOverlay" onclick="tapToStartVideo()">
       <p class="font-hindi" style="color:#fff0b8;font-size:15px;margin-bottom:14px;letter-spacing:0.1em;">
@@ -610,6 +738,137 @@
       </div>
     </section>
 
+    <!-- HANGING SLIDING GALLERY (REALISTIC FACELESS COUPLE MOMENT FRAMES) -->
+    <section class="glass-card">
+      <p class="eyebrow">Sacred Promises</p>
+      <h2 class="gold-foil sec-title">HAPPY MARRIED LIFE</h2>
+      <div class="gold-divider"></div>
+
+      <div class="hanging-gallery-wrap">
+        <div class="hanging-rope"></div>
+
+        <div class="hanging-track" id="hangingGalleryTrack">
+
+          <!-- FRAME 1: RING EXCHANGE HANDS -->
+          <div class="polaroid-hang">
+            <div class="polaroid-clip"></div>
+            <div class="polaroid-art">
+              <svg viewBox="0 0 220 170" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <radialGradient id="rvGlow1" cx="50%" cy="46%" r="55%">
+                    <stop offset="0%" stop-color="#ffd97d" stop-opacity="0.38" />
+                    <stop offset="100%" stop-color="#140a02" stop-opacity="0" />
+                  </radialGradient>
+                  <linearGradient id="rvSkinG" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#f2c6a0" />
+                    <stop offset="100%" stop-color="#c98d63" />
+                  </linearGradient>
+                  <linearGradient id="rvSkinB" x1="100%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stop-color="#f7d2b3" />
+                    <stop offset="100%" stop-color="#d4986d" />
+                  </linearGradient>
+                  <linearGradient id="rvGold" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#fff3c4" />
+                    <stop offset="50%" stop-color="#e5b84b" />
+                    <stop offset="100%" stop-color="#9c6f16" />
+                  </linearGradient>
+                </defs>
+                <circle cx="110" cy="80" r="70" fill="url(#rvGlow1)" />
+                <circle cx="101" cy="52" r="15" fill="none" stroke="url(#rvGold)" stroke-width="3.2" />
+                <circle cx="119" cy="52" r="15" fill="none" stroke="url(#rvGold)" stroke-width="3.2" />
+                <polygon points="101,31 95,37 107,37" fill="#ffffff" opacity="0.92" />
+                <path d="M16,126 C44,113 68,104 95,104 C105,104 113,110 109,117 C104,124 89,124 77,126 L105,129 C113,130 113,138 104,139 L75,139 L97,144 C104,146 102,153 94,153 L55,149 L16,155 Z" fill="url(#rvSkinG)" stroke="#e5b84b" stroke-width="1.1" />
+                <path d="M204,118 C177,108 152,101 125,102 C115,103 109,109 114,116 C119,122 133,122 144,124 L117,128 C109,129 110,137 119,138 L147,138 L126,143 C119,145 121,152 129,152 L166,147 L204,152 Z" fill="url(#rvSkinB)" stroke="#e5b84b" stroke-width="1.1" />
+                <ellipse cx="129" cy="113" rx="3.4" ry="5.2" fill="url(#rvGold)" stroke="#4a2808" stroke-width="0.9" />
+                <line x1="177" y1="103" x2="180" y2="152" stroke="url(#rvGold)" stroke-width="3.2" />
+                <line x1="184" y1="104" x2="187" y2="152" stroke="#b91c1c" stroke-width="4.2" />
+                <line x1="191" y1="105" x2="194" y2="152" stroke="url(#rvGold)" stroke-width="3.2" />
+                <circle cx="155" cy="119" r="5.5" fill="none" stroke="#6b1d14" stroke-width="1.2" />
+                <circle cx="155" cy="119" r="2" fill="#6b1d14" />
+                <text x="56" y="44" fill="#fff0b8" font-size="12">✦</text>
+                <text x="152" y="42" fill="#fff0b8" font-size="14">✦</text>
+              </svg>
+            </div>
+            <div class="polaroid-caption">Happy Married Life</div>
+            <div class="polaroid-sub">A Ring &amp; A Promise Forever</div>
+          </div>
+
+          <!-- FRAME 2: HANDS FORMING A HEART -->
+          <div class="polaroid-hang">
+            <div class="polaroid-clip"></div>
+            <div class="polaroid-art">
+              <svg viewBox="0 0 220 170" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <radialGradient id="rvGlow2" cx="50%" cy="48%" r="52%">
+                    <stop offset="0%" stop-color="#ffd97d" stop-opacity="0.46" />
+                    <stop offset="100%" stop-color="#140a02" stop-opacity="0" />
+                  </radialGradient>
+                </defs>
+                <circle cx="110" cy="82" r="65" fill="url(#rvGlow2)" />
+                <path d="M110,105 C94,91 83,82 83,71 C83,63 89,57 97,57 C103,57 108,60 110,65 C112,60 117,57 123,57 C131,57 137,63 137,71 C137,82 126,91 110,105 Z" fill="#ffd97d" opacity="0.92" />
+                <path d="M35,149 C48,118 62,84 82,62 C91,52 103,52 108,61 C100,60 91,65 86,75 C81,86 92,98 109,112 L104,121 C85,109 71,98 63,115 L52,151 Z" fill="url(#rvSkinG)" stroke="#e5b84b" stroke-width="1.1" />
+                <path d="M185,149 C172,118 158,84 138,62 C129,52 117,52 112,61 C120,60 129,65 134,75 C139,86 128,98 111,112 L116,121 C135,109 149,98 157,115 L168,151 Z" fill="url(#rvSkinB)" stroke="#e5b84b" stroke-width="1.1" />
+                <line x1="158" y1="132" x2="179" y2="139" stroke="url(#rvGold)" stroke-width="3.2" />
+                <line x1="155" y1="139" x2="176" y2="146" stroke="#c59b38" stroke-width="3.2" />
+                <text x="104" y="40" fill="#fff0b8" font-size="13">✨</text>
+              </svg>
+            </div>
+            <div class="polaroid-caption">Two Hands, One Heart</div>
+            <div class="polaroid-sub">Bound in Love &amp; Grace</div>
+          </div>
+
+          <!-- FRAME 3: HOLDING HANDS WITH MEHENDI & KALEERE -->
+          <div class="polaroid-hang">
+            <div class="polaroid-clip"></div>
+            <div class="polaroid-art">
+              <svg viewBox="0 0 220 170" xmlns="http://www.w3.org/2000/svg">
+                <path d="M55,155 L55,75 A55,55 0 0,1 165,75 L165,155" fill="none" stroke="#e5b84b" stroke-width="1.5" stroke-dasharray="4 3" opacity="0.65" />
+                <path d="M22,60 L76,94 L62,112 L14,82 Z" fill="#fdf6e7" stroke="#e5b84b" stroke-width="1.2" />
+                <path d="M72,92 C88,96 105,104 116,115 C122,121 116,129 108,125 L88,113 L103,128 C108,133 102,140 95,136 L78,122 L90,136 C94,141 88,147 82,142 L60,114 Z" fill="url(#rvSkinG)" stroke="#e5b84b" stroke-width="1.1" />
+                <path d="M196,64 L144,96 L157,114 L204,85 Z" fill="#8b1526" stroke="#fff0b8" stroke-width="1.2" />
+                <path d="M148,94 C132,98 116,106 105,117 C99,123 105,131 113,127 L132,115 L118,130 C113,135 119,142 126,138 L142,124 L131,138 C127,143 133,149 139,144 L159,115 Z" fill="url(#rvSkinB)" stroke="#e5b84b" stroke-width="1.1" />
+                <circle cx="152" cy="117" r="4" fill="url(#rvGold)" />
+                <path d="M152,121 L147,138 M152,121 L152,141 M152,121 L157,138" stroke="#fff0b8" stroke-width="1.3" />
+                <text x="103" y="48" fill="#fff0b8" font-size="14">❖</text>
+              </svg>
+            </div>
+            <div class="polaroid-caption">Forever &amp; Always</div>
+            <div class="polaroid-sub">Walking Hand in Hand</div>
+          </div>
+
+          <!-- FRAME 4: SACRED GATHBANDHAN & AGNI -->
+          <div class="polaroid-hang">
+            <div class="polaroid-clip"></div>
+            <div class="polaroid-art">
+              <svg viewBox="0 0 220 170" xmlns="http://www.w3.org/2000/svg">
+                <ellipse cx="110" cy="144" rx="46" ry="10" fill="#e5b84b" opacity="0.35" />
+                <path d="M110,92 C122,110 128,124 118,138 C114,143 106,143 102,138 C92,124 98,110 110,92 Z" fill="#f59e0b" opacity="0.88" />
+                <path d="M110,106 C116,117 119,126 113,135 C111,138 109,138 107,135 C101,126 104,117 110,106 Z" fill="#fef08a" />
+                <path d="M40,42 Q82,66 110,52 Q138,66 180,42" fill="none" stroke="url(#rvGold)" stroke-width="3.6" stroke-linecap="round" />
+                <path d="M40,48 Q82,72 110,58 Q138,72 180,48" fill="none" stroke="#dc2626" stroke-width="3" stroke-linecap="round" />
+                <circle cx="110" cy="55" r="9.5" fill="url(#rvGold)" stroke="#3b1e02" stroke-width="2" />
+                <text x="105" y="59" fill="#3b1e02" font-size="10" font-weight="bold">ॐ</text>
+                <circle cx="66" cy="84" r="3" fill="#fda4af" opacity="0.85" />
+                <circle cx="154" cy="80" r="3" fill="#fff0b8" opacity="0.85" />
+                <circle cx="78" cy="112" r="2.5" fill="#fff0b8" opacity="0.75" />
+                <circle cx="144" cy="110" r="2.5" fill="#fda4af" opacity="0.75" />
+              </svg>
+            </div>
+            <div class="polaroid-caption">Shubh Vivah</div>
+            <div class="polaroid-sub">Seven Vows of Togetherness</div>
+          </div>
+
+        </div>
+
+        <div class="gallery-dots" id="hangingGalleryDots">
+          <span class="active"></span>
+          <span></span>
+          <span></span>
+          <span></span>
+        </div>
+      </div>
+    </section>
+
     <!-- SLIDEABLE HALDI & MEHENDI EVENTS -->
     <section class="glass-card">
       <p class="eyebrow">Slide Functions (<span id="eventsTotalCount">0</span>)</p>
@@ -675,7 +934,7 @@
   </main>
 
   <script>
-    const INTRO_VIDEO_URL = "https://res.cloudinary.com/yukd1mlb/video/upload/q_auto,f_mp4/v1795694817/IMG_0816.mov";
+    const INTRO_VIDEO_URL = "https://res.cloudinary.com/yukd1mlb/video/upload/q_auto:eco,vc_auto,f_mp4/v1795694817/IMG_0816.mov";
 
     let revealed = false;
     let bgmEnabled = true;
@@ -692,8 +951,28 @@
       return String(s || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
     }
 
-    /* 1. TAP TO START VIDEO + INDIAN BGM */
+    /* 1. SMOOTH BUFFERED TAP TO START VIDEO + INDIAN BGM */
     videoEl.src = INTRO_VIDEO_URL;
+    videoEl.load();
+
+    let stallTimer = null;
+    function nudgeSmoothPlayback() {
+      if (revealed || videoEl.paused) return;
+      clearTimeout(stallTimer);
+      stallTimer = setTimeout(() => {
+        if (!revealed && videoEl.readyState < 3) {
+          videoEl.play().catch(() => {});
+        }
+      }, 650);
+    }
+
+    videoEl.addEventListener('waiting', nudgeSmoothPlayback);
+    videoEl.addEventListener('stalled', nudgeSmoothPlayback);
+    videoEl.addEventListener('canplay', () => {
+      if (!revealed && !videoEl.paused) {
+        videoEl.play().catch(() => {});
+      }
+    });
 
     function tapToStartVideo() {
       tapOverlay.classList.add('hidden');
@@ -717,6 +996,7 @@
     function crossfadeToInvitation() {
       if (revealed) return;
       revealed = true;
+      clearTimeout(stallTimer);
       videoStage.classList.add('fade-out');
       document.body.classList.add('card-revealed');
       startIndianBgm();
@@ -731,6 +1011,7 @@
     function replayVideo() {
       window.scrollTo(0, 0);
       revealed = false;
+      clearTimeout(stallTimer);
       document.body.classList.add('video-locked');
       document.body.classList.remove('card-revealed');
       videoStage.classList.remove('gone', 'fade-out');
@@ -791,6 +1072,29 @@
       const txt = bgmEnabled ? '🔊 BGM: On' : '🔇 BGM: Off';
       document.getElementById('vidAudioBtn').textContent = txt;
       document.getElementById('cardBgmBtn').textContent = txt;
+    }
+
+    /* HANGING GALLERY SCROLL DOTS & GENTLE AUTO-SLIDE */
+    const galleryTrack = document.getElementById('hangingGalleryTrack');
+    const galleryDots = document.querySelectorAll('#hangingGalleryDots span');
+    let galleryUserTouched = false;
+
+    if (galleryTrack) {
+      galleryTrack.addEventListener('touchstart', () => { galleryUserTouched = true; }, { passive: true });
+      galleryTrack.addEventListener('pointerdown', () => { galleryUserTouched = true; }, { passive: true });
+
+      galleryTrack.addEventListener('scroll', () => {
+        const cardWidth = 219;
+        const idx = Math.min(3, Math.max(0, Math.round(galleryTrack.scrollLeft / cardWidth)));
+        galleryDots.forEach((dot, i) => dot.classList.toggle('active', i === idx));
+      }, { passive: true });
+
+      let autoSlideIdx = 0;
+      setInterval(() => {
+        if (galleryUserTouched || !revealed) return;
+        autoSlideIdx = (autoSlideIdx + 1) % 4;
+        galleryTrack.scrollTo({ left: autoSlideIdx * 219, behavior: 'smooth' });
+      }, 3200);
     }
 
     /* 3. SLIDEABLE HALDI & MEHENDI EVENTS (RENDERS EVERY EVENT IN ARRAY) */
