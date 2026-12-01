@@ -144,15 +144,11 @@
         padding: 8px 10px; font-weight: 700; font-size: 11px;
         cursor: pointer; white-space: nowrap;
       }
-      .rb-btn-wa {
-        flex: 1; background: #15803d; color: #fff; border: none;
-        border-radius: 10px; padding: 10px 14px; font-weight: 700;
-        font-size: 12px; text-transform: uppercase; cursor: pointer;
-      }
-      .rb-btn-copy {
-        background: #4a0b16; color: #f6dc8d;
-        border: 1px solid #d4af37; border-radius: 10px;
-        padding: 10px 14px; font-weight: 700; font-size: 12px; cursor: pointer;
+      .rb-btn-copy-one {
+        flex: 1; background: linear-gradient(135deg, #f6dc8d, #c99a2e);
+        color: #240907; border: none; border-radius: 10px;
+        padding: 10px 14px; font-weight: 700; font-size: 12px;
+        text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer;
       }
       .rb-overlay-modal {
         position: fixed; inset: 0; z-index: 100010;
@@ -181,9 +177,9 @@
     document.head.appendChild(style);
   }
 
-  /* ===== ONE-TIME CREATOR SHARE BAR AFTER UNLOCK ===== */
-  function showOneTimeCreatorShareBar(card) {
-    const oneTimeKey = `royal_creator_share_shown_${cardId}`;
+  /* ===== ONE-TIME CREATOR COPY BAR AFTER UNLOCK (NO WHATSAPP BUTTON) ===== */
+  function showOneTimeCreatorCopyBar() {
+    const oneTimeKey = `royal_creator_copy_shown_${cardId}`;
     let shouldShowOnce = false;
     try {
       if (window.location.search.includes('justUnlocked=1') && !sessionStorage.getItem(oneTimeKey)) {
@@ -200,27 +196,22 @@
     const bar = document.createElement('div');
     bar.id = 'rb-action-bar';
     bar.innerHTML = `
-      <button id="rb-wa-btn" class="rb-btn-wa">💬 Share on WhatsApp</button>
-      <button id="rb-copy-btn" class="rb-btn-copy">🔗 Copy Link</button>
-      <button id="rb-close-share-btn" class="rb-btn-sub" title="Dismiss">✕</button>
+      <button id="rb-copy-btn" class="rb-btn-copy-one">🔗 Copy Card Link</button>
+      <button id="rb-close-copy-btn" class="rb-btn-sub" title="Hide">✕</button>
     `;
     document.body.appendChild(bar);
 
-    document.getElementById('rb-wa-btn').addEventListener('click', () => {
-      const cleanUrl = window.location.href.split('?')[0];
-      const msg = `👑 *Shahi Nimantran* 👑\nYou are cordially invited to the wedding of *${card.groomName} & ${card.brideName}*.\nOpen your royal invitation:\n${cleanUrl}`;
-      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
-    });
-
     document.getElementById('rb-copy-btn').addEventListener('click', () => {
-      const cleanUrl = window.location.href.split('?')[0];
+      const cleanUrl = window.location.origin + window.location.pathname;
       navigator.clipboard.writeText(cleanUrl);
       const b = document.getElementById('rb-copy-btn');
-      b.textContent = '✅ Copied!';
-      setTimeout(() => (b.textContent = '🔗 Copy Link'), 2000);
+      b.textContent = '✅ Link Copied!';
+      setTimeout(() => {
+        if (bar.parentNode) bar.remove();
+      }, 1400);
     });
 
-    document.getElementById('rb-close-share-btn').addEventListener('click', () => {
+    document.getElementById('rb-close-copy-btn').addEventListener('click', () => {
       bar.remove();
     });
   }
@@ -316,10 +307,13 @@
               const vData = await vRes.json();
               if (vData.success) {
                 const sentTo = vData.buyerEmail || enteredEmail;
-                try { sessionStorage.removeItem(`royal_creator_share_shown_${cardId}`); } catch (_) {}
-                alert(`🎉 Card Unlocked!\nInvoice & card link sent to: ${sentTo}`);
-                const baseCardUrl = window.location.pathname;
-                window.location.href = `${baseCardUrl}?justUnlocked=1`;
+                try { sessionStorage.removeItem(`royal_creator_copy_shown_${cardId}`); } catch (_) {}
+                alert(
+                  vData.emailSent
+                    ? `🎉 Card Unlocked!\nInvoice & card link sent to: ${sentTo}`
+                    : `🎉 Card Unlocked!\nNote: Mail server error — check Render logs (${vData.mailError || ''})`
+                );
+                window.location.href = `${window.location.pathname}?justUnlocked=1`;
               } else {
                 alert(vData.error || 'Payment verification failed');
               }
@@ -469,7 +463,7 @@
     hideNativePaidShareBars();
 
     if (isNativeCard()) {
-      if (card.isPaid) showOneTimeCreatorShareBar(card);
+      if (card.isPaid) showOneTimeCreatorCopyBar();
       return;
     }
 
@@ -502,7 +496,7 @@
         document.getElementById('rb-edit-ev-btn').addEventListener('click', () => openEventsEditor(card));
       }
     } else {
-      showOneTimeCreatorShareBar(card);
+      showOneTimeCreatorCopyBar();
     }
   }
 
@@ -519,9 +513,28 @@
 
   async function initBridge() {
     try {
+      const params = new URLSearchParams(window.location.search);
+      const freePass = params.get('pass');
+
       const res = await fetch(`/api/card/${encodeURIComponent(cardId)}`);
       if (!res.ok) return;
       const card = await res.json();
+
+      if (freePass && !card.isPaid) {
+        const savedEmail = localStorage.getItem('royal_buyer_email') || '';
+        const freeRes = await fetch('/api/free-unlock', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ cardId, pass: freePass, buyerEmail: savedEmail })
+        });
+        const freeData = await freeRes.json();
+        if (freeRes.ok && freeData.success) {
+          try { sessionStorage.removeItem(`royal_creator_copy_shown_${cardId}`); } catch (_) {}
+          window.location.replace(`${window.location.pathname}?justUnlocked=1`);
+          return;
+        }
+      }
+
       if (Array.isArray(card.events)) {
         card.events = card.events.map((ev) => ({
           name: ev.name || ev.title || '',
