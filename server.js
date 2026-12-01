@@ -487,7 +487,7 @@ app.get('/card/:id', async (req, res) => {
 // TEMPORARY MAIL TEST ROUTE (BEFORE app.listen)
 app.get('/api/test-mail', async (req, res) => {
   try {
-    const to = req.query.to || 'officialvijaygaming@gmail.com';
+    const to = 'officialvijaygaming@gmail.com';
     const fakeCard = {
       id: 'test-demo-card',
       groomName: 'Aarav',
