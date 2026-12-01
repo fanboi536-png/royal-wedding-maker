@@ -6,6 +6,7 @@ const crypto = require('crypto');
 const mongoose = require('mongoose');
 const cloudinary = require('cloudinary').v2;
 const Razorpay = require('razorpay');
+const nodemailer = require('nodemailer');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -49,7 +50,7 @@ const cardSchema = new mongoose.Schema({
   events: Array,
   blessings: Array,
   theme: { type: String, default: 'royal-maroon' },
-  design: { type: String, default: 'royal-palace' },
+  design: { type: String, default: 'shahi-cinema' },
   isPaid: { type: Boolean, default: false },
   paymentId: { type: String, default: '' },
   expireAt: { type: Date, index: { expires: 0 } }
@@ -105,17 +106,35 @@ function getTemplatesList() {
     console.error('templates.json read warning:', err.message);
   }
   return [
+    { id: 'shahi-cinema', name: 'Shahi Cinema', file: 'video-card.html' },
+    { id: 'latter-card', name: 'Latter Card', file: 'lattercard.html' },
     { id: 'royal-palace', name: 'Royal Palace', file: 'card.html' },
     { id: 'shahi-scroll', name: 'Shahi Scroll', file: 'scroll-card.html' },
     { id: 'shahi-darbar', name: 'Shahi Darbar', file: 'darbar-card.html' },
-    { id: 'shahi-parda', name: 'Shahi Parda', file: 'curtain-card.html' },
-    { id: 'pre-wedding-album', name: 'Photo Album', file: 'album-card.html' }
+    { id: 'shahi-parda', name: 'Shahi Parda', file: 'curtain-card.html' }
   ];
 }
 
-// HELPER: MINI INVOICE + CARD LINK EMAIL
+// HELPER: MINI INVOICE + CARD LINK EMAIL (BREVO SMTP + BREVO HTTP API)
 async function sendInvoiceEmail({ toEmail, card, paymentId, orderId, cardLink }) {
-  if (!process.env.BREVO_API_KEY || !process.env.SENDER_EMAIL || !toEmail) return;
+  const recipient = String(toEmail || '').trim();
+  const senderEmail = (
+    process.env.BREVO_SENDER_EMAIL ||
+    process.env.SENDER_EMAIL ||
+    process.env.EMAIL_USER ||
+    ''
+  ).trim();
+  const authKey = (
+    process.env.BREVO_API_KEY ||
+    process.env.EMAIL_PASS ||
+    ''
+  ).trim();
+  const senderName = (process.env.BREVO_SENDER_NAME || 'Royal Wedding Invitations').trim();
+
+  if (!recipient || !senderEmail || !authKey) {
+    console.warn('⚠️ Email skipped: missing recipient, sender email, or Brevo key.');
+    return { sent: false };
+  }
 
   const templates = getTemplatesList();
   const matched = templates.find((t) => t.id === card.design);
@@ -157,24 +176,53 @@ async function sendInvoiceEmail({ toEmail, card, paymentId, orderId, cardLink })
     </div>
   `;
 
+  const subject = `🎉 Your Wedding Card Link & Invoice (${card.groomName} & ${card.brideName})`;
+
+  // 1. If key starts with xsmtpsib-, send via Brevo SMTP relay
+  if (authKey.startsWith('xsmtpsib-')) {
+    const transporter = nodemailer.createTransport({
+      host: 'smtp-relay.brevo.com',
+      port: 587,
+      secure: false,
+      auth: {
+        user: senderEmail,
+        pass: authKey
+      }
+    });
+
+    await transporter.sendMail({
+      from: `"${senderName}" <${senderEmail}>`,
+      to: recipient,
+      subject,
+      html: htmlContent
+    });
+    console.log('✅ Invoice email sent via Brevo SMTP to:', recipient);
+    return { sent: true };
+  }
+
+  // 2. Otherwise send via Brevo Transactional HTTP API (xkeysib-...)
   const response = await fetch('https://api.brevo.com/v3/smtp/email', {
     method: 'POST',
     headers: {
       'accept': 'application/json',
-      'api-key': process.env.BREVO_API_KEY,
+      'api-key': authKey,
       'content-type': 'application/json'
     },
     body: JSON.stringify({
-      sender: { name: 'Royal Wedding Invitations', email: process.env.SENDER_EMAIL },
-      to: [{ email: toEmail }],
-      subject: `🎉 Your Wedding Card Link & Invoice (${card.groomName} & ${card.brideName})`,
+      sender: { name: senderName, email: senderEmail },
+      to: [{ email: recipient }],
+      subject,
       htmlContent
     })
   });
 
   if (!response.ok) {
-    console.error('❌ Brevo Email Error:', await response.text());
+    const errText = await response.text();
+    console.error('❌ Brevo Email Error:', errText);
+    throw new Error(errText);
   }
+  console.log('✅ Invoice email sent via Brevo API to:', recipient);
+  return { sent: true };
 }
 
 // 4. API: FREE PREVIEW CARD BANAYEIN
@@ -236,7 +284,7 @@ app.post(
         bridePhoto: bridePhotoUrl,
         events: normalizedEvents,
         theme: theme || 'royal-maroon',
-        design: design || 'royal-palace',
+        design: design || 'shahi-cinema',
         isPaid: false,
         expireAt: oneHourLater,
         blessings: [
@@ -293,7 +341,7 @@ app.post('/api/unlock-card', async (req, res) => {
     }
 
     let buyerEmail = String(formEmail || '').trim();
-    if (!buyerEmail) {
+    if (!buyerEmail && razorpay) {
       try {
         const paymentDetails = await razorpay.payments.fetch(razorpay_payment_id);
         buyerEmail = paymentDetails.email || '';
@@ -320,78 +368,21 @@ app.post('/api/unlock-card', async (req, res) => {
     const baseUrl = `${req.headers['x-forwarded-proto'] || req.protocol}://${req.get('host')}`;
     const fullCardLink = `${baseUrl}/card/${card.id}`;
 
+    let emailSent = false;
     try {
-      await sendInvoiceEmail({
+      const mailInfo = await sendInvoiceEmail({
         toEmail: buyerEmail,
         card,
         paymentId: razorpay_payment_id,
         orderId: razorpay_order_id,
         cardLink: fullCardLink
       });
+      emailSent = Boolean(mailInfo && mailInfo.sent);
     } catch (mailErr) {
       console.error('Mail send error:', mailErr);
     }
 
-    res.json({ success: true, buyerEmail, cardUrl: `/card/${card.id}` });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: 'Card unlock karne mein error aaya.' });
-  }
-});// 6. API: PAYMENT VERIFY -> UNLOCK -> SEND INVOICE & CARD LINK EMAIL
-app.post('/api/unlock-card', async (req, res) => {
-  try {
-    const { cardId, buyerEmail: formEmail, razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
-
-    const expectedSig = crypto
-      .createHmac('sha256', process.env.RAZORPAY_KEY_SECRET)
-      .update(`${razorpay_order_id}|${razorpay_payment_id}`)
-      .digest('hex');
-
-    if (expectedSig !== razorpay_signature) {
-      return res.status(400).json({ error: 'Payment verification failed!' });
-    }
-
-    let buyerEmail = String(formEmail || '').trim();
-    if (!buyerEmail) {
-      try {
-        const paymentDetails = await razorpay.payments.fetch(razorpay_payment_id);
-        buyerEmail = paymentDetails.email || '';
-      } catch (fetchErr) {
-        console.error('Razorpay payment fetch warning:', fetchErr.message);
-      }
-    }
-
-    const fifteenDaysLater = new Date(Date.now() + 15 * 24 * 60 * 60 * 1000);
-
-    const card = await Card.findOneAndUpdate(
-      { id: cardId },
-      {
-        isPaid: true,
-        paymentId: razorpay_payment_id,
-        buyerEmail,
-        expireAt: fifteenDaysLater
-      },
-      { new: true }
-    );
-
-    if (!card) return res.status(404).json({ error: 'Card nahi mila.' });
-
-    const baseUrl = `${req.headers['x-forwarded-proto'] || req.protocol}://${req.get('host')}`;
-    const fullCardLink = `${baseUrl}/card/${card.id}`;
-
-    try {
-      await sendInvoiceEmail({
-        toEmail: buyerEmail,
-        card,
-        paymentId: razorpay_payment_id,
-        orderId: razorpay_order_id,
-        cardLink: fullCardLink
-      });
-    } catch (mailErr) {
-      console.error('Mail send error:', mailErr);
-    }
-
-    res.json({ success: true, buyerEmail, cardUrl: `/card/${card.id}` });
+    res.json({ success: true, buyerEmail, emailSent, cardUrl: `/card/${card.id}` });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Card unlock karne mein error aaya.' });
@@ -452,15 +443,15 @@ app.get('/card/:id', async (req, res) => {
     const card = await Card.findOne({ id: req.params.id });
     const templates = getTemplatesList();
     const matched = card ? templates.find((t) => t.id === card.design) : null;
-    const targetFile = matched && matched.file ? matched.file : 'card.html';
+    const targetFile = matched && matched.file ? matched.file : 'video-card.html';
 
     const safePath = path.resolve(publicDir, targetFile);
     if (safePath.startsWith(publicDir) && fs.existsSync(safePath)) {
       return res.sendFile(safePath);
     }
-    res.sendFile(path.join(publicDir, 'card.html'));
+    res.sendFile(path.join(publicDir, 'video-card.html'));
   } catch (err) {
-    res.sendFile(path.join(publicDir, 'card.html'));
+    res.sendFile(path.join(publicDir, 'video-card.html'));
   }
 });
 
